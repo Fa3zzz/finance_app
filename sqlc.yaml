@@ -1,0 +1,22 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    schema: "sql/schema"
+    queries: "sql/queries"
+    gen:
+      go:
+        package: "database"
+        out: "internal/database"
+        emit_json_tags: true
+        emit_prepared_queries: false
+        emit_interface: false
+        overrides:
+          - column: "bank_accounts.balance_cached"
+            go_type: "github.com/shopspring/decimal.Decimal"
+          - column: "transactions.amount"
+            go_type: "github.com/shopspring/decimal.Decimal"
+          - column: "subscriptions.amount"
+            go_type: "github.com/shopspring/decimal.Decimal"
+          - column: "budgets.amount_limit"
+            go_type: "github.com/shopspring/decimal.Decimal"
+          
