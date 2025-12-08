@@ -79,6 +79,29 @@ func (q *Queries) CreateSubscription(ctx context.Context, arg CreateSubscription
 	return i, err
 }
 
+const getSubscriptionByUserAndMerchant = `-- name: GetSubscriptionByUserAndMerchant :one
+SELECT id
+FROM subscriptions
+WHERE user_id = $1
+  AND merchant_id = $2
+  AND status = 'active'
+  AND amount = $3
+LIMIT 1
+`
+
+type GetSubscriptionByUserAndMerchantParams struct {
+	UserID     int32           `json:"user_id"`
+	MerchantID int32           `json:"merchant_id"`
+	Amount     decimal.Decimal `json:"amount"`
+}
+
+func (q *Queries) GetSubscriptionByUserAndMerchant(ctx context.Context, arg GetSubscriptionByUserAndMerchantParams) (int32, error) {
+	row := q.db.QueryRowContext(ctx, getSubscriptionByUserAndMerchant, arg.UserID, arg.MerchantID, arg.Amount)
+	var id int32
+	err := row.Scan(&id)
+	return id, err
+}
+
 const getSubscriptionLastPaidDateAndInterval = `-- name: GetSubscriptionLastPaidDateAndInterval :one
 SELECT last_paid_date, interval FROM subscriptions
 WHERE id = $1

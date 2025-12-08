@@ -16,3 +16,11 @@ RETURNING *;
 -- name: DeleteBudgetByID :exec
 DELETE FROM budgets
 WHERE id = $1 AND user_id = $2;
+
+-- name: GetBudgetByCategoryForThisMonth :one
+SELECT *
+FROM budgets
+WHERE user_id = $1
+  AND category = $2
+  AND month = EXTRACT(MONTH FROM CURRENT_DATE)
+  AND year  = EXTRACT(YEAR  FROM CURRENT_DATE);

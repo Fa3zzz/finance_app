@@ -61,6 +61,35 @@ func (q *Queries) DeleteBudgetByID(ctx context.Context, arg DeleteBudgetByIDPara
 	return err
 }
 
+const getBudgetByCategoryForThisMonth = `-- name: GetBudgetByCategoryForThisMonth :one
+SELECT id, user_id, category, amount_limit, month, year, created_at
+FROM budgets
+WHERE user_id = $1
+  AND category = $2
+  AND month = EXTRACT(MONTH FROM CURRENT_DATE)
+  AND year  = EXTRACT(YEAR  FROM CURRENT_DATE)
+`
+
+type GetBudgetByCategoryForThisMonthParams struct {
+	UserID   int32  `json:"user_id"`
+	Category string `json:"category"`
+}
+
+func (q *Queries) GetBudgetByCategoryForThisMonth(ctx context.Context, arg GetBudgetByCategoryForThisMonthParams) (Budget, error) {
+	row := q.db.QueryRowContext(ctx, getBudgetByCategoryForThisMonth, arg.UserID, arg.Category)
+	var i Budget
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Category,
+		&i.AmountLimit,
+		&i.Month,
+		&i.Year,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const listUserBudgetParams = `-- name: ListUserBudgetParams :many
 SELECT category, amount_limit, month, year FROM budgets
 WHERE user_id = $1

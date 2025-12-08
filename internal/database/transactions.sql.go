@@ -149,6 +149,28 @@ func (q *Queries) GetAllUserTransactions(ctx context.Context, userID int32) ([]T
 	return items, nil
 }
 
+const getAverageTransactionAmountByCategoryForThisMonth = `-- name: GetAverageTransactionAmountByCategoryForThisMonth :one
+SELECT 
+    COALESCE(AVG(amount), 0)::bigint AS total_spent
+FROM transactions
+WHERE user_id = $1
+  AND category = $2
+  AND date >= DATE_TRUNC('month', CURRENT_DATE)
+  AND date <  DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month'
+`
+
+type GetAverageTransactionAmountByCategoryForThisMonthParams struct {
+	UserID   int32          `json:"user_id"`
+	Category sql.NullString `json:"category"`
+}
+
+func (q *Queries) GetAverageTransactionAmountByCategoryForThisMonth(ctx context.Context, arg GetAverageTransactionAmountByCategoryForThisMonthParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, getAverageTransactionAmountByCategoryForThisMonth, arg.UserID, arg.Category)
+	var total_spent int64
+	err := row.Scan(&total_spent)
+	return total_spent, err
+}
+
 const getDateAndAmountByMerchantID = `-- name: GetDateAndAmountByMerchantID :many
 SELECT date, amount FROM transactions
 WHERE user_id = $1 AND merchant_normalized_id = $2
@@ -188,6 +210,55 @@ func (q *Queries) GetDateAndAmountByMerchantID(ctx context.Context, arg GetDateA
 	return items, nil
 }
 
+const getLastMonthTransactionsByCategory = `-- name: GetLastMonthTransactionsByCategory :many
+SELECT 
+    category,
+    COALESCE(SUM(amount), 0)::bigint AS total_spent,
+    merchant_normalized_id,
+    is_subscription_candidate
+FROM transactions
+WHERE user_id = $1
+  AND date >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '1 month'
+  AND date < DATE_TRUNC('month', CURRENT_DATE)
+GROUP BY category
+ORDER BY total_spent DESC
+`
+
+type GetLastMonthTransactionsByCategoryRow struct {
+	Category                sql.NullString `json:"category"`
+	TotalSpent              int64          `json:"total_spent"`
+	MerchantNormalizedID    sql.NullInt32  `json:"merchant_normalized_id"`
+	IsSubscriptionCandidate sql.NullBool   `json:"is_subscription_candidate"`
+}
+
+func (q *Queries) GetLastMonthTransactionsByCategory(ctx context.Context, userID int32) ([]GetLastMonthTransactionsByCategoryRow, error) {
+	rows, err := q.db.QueryContext(ctx, getLastMonthTransactionsByCategory, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetLastMonthTransactionsByCategoryRow
+	for rows.Next() {
+		var i GetLastMonthTransactionsByCategoryRow
+		if err := rows.Scan(
+			&i.Category,
+			&i.TotalSpent,
+			&i.MerchantNormalizedID,
+			&i.IsSubscriptionCandidate,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getMerchantRawByID = `-- name: GetMerchantRawByID :one
 SELECT merchant_raw FROM transactions
 WHERE id = $1 AND user_id = $2
@@ -203,6 +274,78 @@ func (q *Queries) GetMerchantRawByID(ctx context.Context, arg GetMerchantRawByID
 	var merchant_raw string
 	err := row.Scan(&merchant_raw)
 	return merchant_raw, err
+}
+
+const getThisMonthTotalForCategory = `-- name: GetThisMonthTotalForCategory :one
+SELECT 
+    COALESCE(SUM(amount), 0)::bigint AS total_spent
+FROM transactions
+WHERE user_id = $1
+  AND category = $2
+  AND date >= DATE_TRUNC('month', CURRENT_DATE)
+  AND date <  DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month'
+`
+
+type GetThisMonthTotalForCategoryParams struct {
+	UserID   int32          `json:"user_id"`
+	Category sql.NullString `json:"category"`
+}
+
+func (q *Queries) GetThisMonthTotalForCategory(ctx context.Context, arg GetThisMonthTotalForCategoryParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, getThisMonthTotalForCategory, arg.UserID, arg.Category)
+	var total_spent int64
+	err := row.Scan(&total_spent)
+	return total_spent, err
+}
+
+const getTotalTransactionAmountByCategoryForThisMonth = `-- name: GetTotalTransactionAmountByCategoryForThisMonth :one
+SELECT 
+    COALESCE(SUM(amount), 0)::bigint AS total_spent,
+    COUNT(*) AS transaction_count
+FROM transactions
+WHERE user_id = $1
+  AND category = $2
+  AND date >= DATE_TRUNC('month', CURRENT_DATE)
+  AND date <  DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month'
+`
+
+type GetTotalTransactionAmountByCategoryForThisMonthParams struct {
+	UserID   int32          `json:"user_id"`
+	Category sql.NullString `json:"category"`
+}
+
+type GetTotalTransactionAmountByCategoryForThisMonthRow struct {
+	TotalSpent       int64 `json:"total_spent"`
+	TransactionCount int64 `json:"transaction_count"`
+}
+
+func (q *Queries) GetTotalTransactionAmountByCategoryForThisMonth(ctx context.Context, arg GetTotalTransactionAmountByCategoryForThisMonthParams) (GetTotalTransactionAmountByCategoryForThisMonthRow, error) {
+	row := q.db.QueryRowContext(ctx, getTotalTransactionAmountByCategoryForThisMonth, arg.UserID, arg.Category)
+	var i GetTotalTransactionAmountByCategoryForThisMonthRow
+	err := row.Scan(&i.TotalSpent, &i.TransactionCount)
+	return i, err
+}
+
+const getTransactionAmountByTypeForThisMonth = `-- name: GetTransactionAmountByTypeForThisMonth :one
+SELECT
+    COALESCE(SUM(amount), 0)::bigint AS total_spent
+FROM transactions
+WHERE user_id = $1
+  AND type = $2
+  AND date >= DATE_TRUNC('month', CURRENT_DATE)
+  AND date <  DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month'
+`
+
+type GetTransactionAmountByTypeForThisMonthParams struct {
+	UserID int32  `json:"user_id"`
+	Type   string `json:"type"`
+}
+
+func (q *Queries) GetTransactionAmountByTypeForThisMonth(ctx context.Context, arg GetTransactionAmountByTypeForThisMonthParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, getTransactionAmountByTypeForThisMonth, arg.UserID, arg.Type)
+	var total_spent int64
+	err := row.Scan(&total_spent)
+	return total_spent, err
 }
 
 const getTransactionByID = `-- name: GetTransactionByID :one

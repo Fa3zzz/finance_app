@@ -58,3 +58,55 @@ WHERE user_id = $1
   AND category = $2
   AND EXTRACT(MONTH FROM date) = ($3)::int
   AND EXTRACT(YEAR  FROM date) = ($4)::int;
+
+
+-- name: GetLastMonthTransactionsByCategory :many
+SELECT 
+    category,
+    COALESCE(SUM(amount), 0)::bigint AS total_spent,
+    merchant_normalized_id,
+    is_subscription_candidate
+FROM transactions
+WHERE user_id = $1
+  AND date >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '1 month'
+  AND date < DATE_TRUNC('month', CURRENT_DATE)
+GROUP BY category
+ORDER BY total_spent DESC;
+
+-- name: GetThisMonthTotalForCategory :one
+SELECT 
+    COALESCE(SUM(amount), 0)::bigint AS total_spent
+FROM transactions
+WHERE user_id = $1
+  AND category = $2
+  AND date >= DATE_TRUNC('month', CURRENT_DATE)
+  AND date <  DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month';
+
+-- name: GetTotalTransactionAmountByCategoryForThisMonth :one
+SELECT 
+    COALESCE(SUM(amount), 0)::bigint AS total_spent,
+    COUNT(*) AS transaction_count
+FROM transactions
+WHERE user_id = $1
+  AND category = $2
+  AND date >= DATE_TRUNC('month', CURRENT_DATE)
+  AND date <  DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month';
+
+
+-- name: GetAverageTransactionAmountByCategoryForThisMonth :one
+SELECT 
+    COALESCE(AVG(amount), 0)::bigint AS total_spent
+FROM transactions
+WHERE user_id = $1
+  AND category = $2
+  AND date >= DATE_TRUNC('month', CURRENT_DATE)
+  AND date <  DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month';
+
+-- name: GetTransactionAmountByTypeForThisMonth :one
+SELECT
+    COALESCE(SUM(amount), 0)::bigint AS total_spent
+FROM transactions
+WHERE user_id = $1
+  AND type = $2
+  AND date >= DATE_TRUNC('month', CURRENT_DATE)
+  AND date <  DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month';

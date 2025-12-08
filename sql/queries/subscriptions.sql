@@ -29,3 +29,13 @@ RETURNING *;
 -- name: GetSubscriptionLastPaidDateAndInterval :one
 SELECT last_paid_date, interval FROM subscriptions
 WHERE id = $1;
+
+
+-- name: GetSubscriptionByUserAndMerchant :one
+SELECT id
+FROM subscriptions
+WHERE user_id = $1
+  AND merchant_id = $2
+  AND status = 'active'
+  AND amount = $3
+LIMIT 1;

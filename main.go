@@ -93,6 +93,9 @@ func main() {
 	budRouter.Patch("/budgets/{bud_id}", apiCfg.middlewareAuth(apiCfg.handlerUpdateBudgetAmount))
 	budRouter.Delete("/budgets/{bud_id}", apiCfg.middlewareAuth(apiCfg.handlerDeleteBudget))
 
+	insightsRouter := chi.NewRouter()
+	insightsRouter.Get("/insights", apiCfg.middlewareAuth(apiCfg.handlerGiveInsights))
+
 	router.Mount("/healthz", heathzRouter)
 	router.Mount("/users", userRouter)
 	router.Mount("/account", bankAccountRouter)
