@@ -110,3 +110,49 @@ WHERE user_id = $1
   AND type = $2
   AND date >= DATE_TRUNC('month', CURRENT_DATE)
   AND date <  DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month';
+
+-- name: GetTopFiveCategoriesAndAmounts :many
+SELECT 
+    category,
+    COALESCE(SUM(amount), 0)::bigint AS total_spent
+FROM transactions
+WHERE user_id = $1
+  AND date >= DATE_TRUNC('month', CURRENT_DATE)
+  AND date <  DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month'
+GROUP BY category
+ORDER BY total_spent DESC
+LIMIT 5;
+
+-- name: GetCatergoriesAndAmounts :many
+SELECT 
+    category,
+    COALESCE(SUM(amount), 0)::bigint AS total_spent
+FROM transactions
+WHERE user_id = $1
+  AND date >= DATE_TRUNC('month', CURRENT_DATE)
+  AND date <  DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month'
+GROUP BY category
+ORDER BY total_spent DESC;
+
+
+-- name: IncomeByMonthForLastSixMonths :many
+SELECT
+    TO_CHAR(DATE_TRUNC('month', date), 'YYYY-MM') AS month,
+    COALESCE(SUM(amount), 0)::bigint AS total_income
+FROM transactions
+WHERE user_id = $1
+  AND type = 'income'
+  AND date >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '6 months'
+GROUP BY month
+ORDER BY month ASC;
+
+-- name: ExpenseByMonthForLastSixMonths :many
+SELECT
+    TO_CHAR(DATE_TRUNC('month', date), 'YYYY-MM') AS month,
+    COALESCE(SUM(amount), 0)::bigint AS total_expense
+FROM transactions
+WHERE user_id = $1
+  AND type = 'expense'
+  AND date >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '6 months'
+GROUP BY month
+ORDER BY month ASC;

@@ -96,6 +96,9 @@ func main() {
 	insightsRouter := chi.NewRouter()
 	insightsRouter.Get("/insights", apiCfg.middlewareAuth(apiCfg.handlerGiveInsights))
 
+	dashRouter := chi.NewRouter()
+	dashRouter.Get("/dashboard", apiCfg.middlewareAuth(apiCfg.handlerDashboard))
+
 	router.Mount("/healthz", heathzRouter)
 	router.Mount("/users", userRouter)
 	router.Mount("/account", bankAccountRouter)
@@ -103,6 +106,8 @@ func main() {
 	router.Mount("/mer", merchantRouter)
 	router.Mount("/sub", subRouter)
 	router.Mount("/bud", budRouter)
+	router.Mount("/ins", insightsRouter)
+	router.Mount("/dash", dashRouter)
 
 	srvr := &http.Server{
 		Handler: router,

@@ -77,6 +77,46 @@ func (q *Queries) DeleteTransaction(ctx context.Context, arg DeleteTransactionPa
 	return err
 }
 
+const expenseByMonthForLastSixMonths = `-- name: ExpenseByMonthForLastSixMonths :many
+SELECT
+    TO_CHAR(DATE_TRUNC('month', date), 'YYYY-MM') AS month,
+    COALESCE(SUM(amount), 0)::bigint AS total_expense
+FROM transactions
+WHERE user_id = $1
+  AND type = 'expense'
+  AND date >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '6 months'
+GROUP BY month
+ORDER BY month ASC
+`
+
+type ExpenseByMonthForLastSixMonthsRow struct {
+	Month        string `json:"month"`
+	TotalExpense int64  `json:"total_expense"`
+}
+
+func (q *Queries) ExpenseByMonthForLastSixMonths(ctx context.Context, userID int32) ([]ExpenseByMonthForLastSixMonthsRow, error) {
+	rows, err := q.db.QueryContext(ctx, expenseByMonthForLastSixMonths, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExpenseByMonthForLastSixMonthsRow
+	for rows.Next() {
+		var i ExpenseByMonthForLastSixMonthsRow
+		if err := rows.Scan(&i.Month, &i.TotalExpense); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getAllMerchantIDsFromTransactions = `-- name: GetAllMerchantIDsFromTransactions :many
 SELECT DISTINCT merchant_normalized_id FROM transactions
 WHERE user_id = $1 AND merchant_normalized_id IS NOT NULL
@@ -169,6 +209,46 @@ func (q *Queries) GetAverageTransactionAmountByCategoryForThisMonth(ctx context.
 	var total_spent int64
 	err := row.Scan(&total_spent)
 	return total_spent, err
+}
+
+const getCatergoriesAndAmounts = `-- name: GetCatergoriesAndAmounts :many
+SELECT 
+    category,
+    COALESCE(SUM(amount), 0)::bigint AS total_spent
+FROM transactions
+WHERE user_id = $1
+  AND date >= DATE_TRUNC('month', CURRENT_DATE)
+  AND date <  DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month'
+GROUP BY category
+ORDER BY total_spent DESC
+`
+
+type GetCatergoriesAndAmountsRow struct {
+	Category   sql.NullString `json:"category"`
+	TotalSpent int64          `json:"total_spent"`
+}
+
+func (q *Queries) GetCatergoriesAndAmounts(ctx context.Context, userID int32) ([]GetCatergoriesAndAmountsRow, error) {
+	rows, err := q.db.QueryContext(ctx, getCatergoriesAndAmounts, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetCatergoriesAndAmountsRow
+	for rows.Next() {
+		var i GetCatergoriesAndAmountsRow
+		if err := rows.Scan(&i.Category, &i.TotalSpent); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getDateAndAmountByMerchantID = `-- name: GetDateAndAmountByMerchantID :many
@@ -298,6 +378,47 @@ func (q *Queries) GetThisMonthTotalForCategory(ctx context.Context, arg GetThisM
 	return total_spent, err
 }
 
+const getTopFiveCategoriesAndAmounts = `-- name: GetTopFiveCategoriesAndAmounts :many
+SELECT 
+    category,
+    COALESCE(SUM(amount), 0)::bigint AS total_spent
+FROM transactions
+WHERE user_id = $1
+  AND date >= DATE_TRUNC('month', CURRENT_DATE)
+  AND date <  DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month'
+GROUP BY category
+ORDER BY total_spent DESC
+LIMIT 5
+`
+
+type GetTopFiveCategoriesAndAmountsRow struct {
+	Category   sql.NullString `json:"category"`
+	TotalSpent int64          `json:"total_spent"`
+}
+
+func (q *Queries) GetTopFiveCategoriesAndAmounts(ctx context.Context, userID int32) ([]GetTopFiveCategoriesAndAmountsRow, error) {
+	rows, err := q.db.QueryContext(ctx, getTopFiveCategoriesAndAmounts, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetTopFiveCategoriesAndAmountsRow
+	for rows.Next() {
+		var i GetTopFiveCategoriesAndAmountsRow
+		if err := rows.Scan(&i.Category, &i.TotalSpent); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getTotalTransactionAmountByCategoryForThisMonth = `-- name: GetTotalTransactionAmountByCategoryForThisMonth :one
 SELECT 
     COALESCE(SUM(amount), 0)::bigint AS total_spent,
@@ -406,6 +527,46 @@ func (q *Queries) GetTransactionTotalByTypeAndDateRange(ctx context.Context, arg
 	var total_spent int64
 	err := row.Scan(&total_spent)
 	return total_spent, err
+}
+
+const incomeByMonthForLastSixMonths = `-- name: IncomeByMonthForLastSixMonths :many
+SELECT
+    TO_CHAR(DATE_TRUNC('month', date), 'YYYY-MM') AS month,
+    COALESCE(SUM(amount), 0)::bigint AS total_income
+FROM transactions
+WHERE user_id = $1
+  AND type = 'income'
+  AND date >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '6 months'
+GROUP BY month
+ORDER BY month ASC
+`
+
+type IncomeByMonthForLastSixMonthsRow struct {
+	Month       string `json:"month"`
+	TotalIncome int64  `json:"total_income"`
+}
+
+func (q *Queries) IncomeByMonthForLastSixMonths(ctx context.Context, userID int32) ([]IncomeByMonthForLastSixMonthsRow, error) {
+	rows, err := q.db.QueryContext(ctx, incomeByMonthForLastSixMonths, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []IncomeByMonthForLastSixMonthsRow
+	for rows.Next() {
+		var i IncomeByMonthForLastSixMonthsRow
+		if err := rows.Scan(&i.Month, &i.TotalIncome); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateTransactionCategory = `-- name: UpdateTransactionCategory :exec

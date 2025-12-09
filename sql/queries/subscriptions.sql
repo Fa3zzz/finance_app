@@ -39,3 +39,9 @@ WHERE user_id = $1
   AND status = 'active'
   AND amount = $3
 LIMIT 1;
+
+
+-- name: ActiveSubscriptionsCountAndTotalAmount :one
+SELECT COUNT(*) AS total_subscriptions, COALESCE(SUM(amount), 0)::bigint AS total_amount
+FROM subscriptions
+WHERE user_id = $1 AND status = 'active';

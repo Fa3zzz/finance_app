@@ -12,6 +12,24 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const activeSubscriptionsCountAndTotalAmount = `-- name: ActiveSubscriptionsCountAndTotalAmount :one
+SELECT COUNT(*) AS total_subscriptions, COALESCE(SUM(amount), 0)::bigint AS total_amount
+FROM subscriptions
+WHERE user_id = $1 AND status = 'active'
+`
+
+type ActiveSubscriptionsCountAndTotalAmountRow struct {
+	TotalSubscriptions int64 `json:"total_subscriptions"`
+	TotalAmount        int64 `json:"total_amount"`
+}
+
+func (q *Queries) ActiveSubscriptionsCountAndTotalAmount(ctx context.Context, userID int32) (ActiveSubscriptionsCountAndTotalAmountRow, error) {
+	row := q.db.QueryRowContext(ctx, activeSubscriptionsCountAndTotalAmount, userID)
+	var i ActiveSubscriptionsCountAndTotalAmountRow
+	err := row.Scan(&i.TotalSubscriptions, &i.TotalAmount)
+	return i, err
+}
+
 const cancelSubscription = `-- name: CancelSubscription :one
 UPDATE subscriptions
 SET status = 'cancelled', cancelled_at = NOW()
